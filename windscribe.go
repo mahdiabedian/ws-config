@@ -100,6 +100,7 @@ func snapshot(dir string, mem storage.Storage) error {
 	if err != nil {
 		return err
 	}
+	const maxSnapshotBytes = 128 << 20
 	var meta storage.FileDesc
 	var total int64
 	for _, entry := range entries {
@@ -125,14 +126,6 @@ func snapshot(dir string, mem storage.Storage) error {
 		if fd.String() != name {
 			continue
 		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		total += info.Size()
-		if total > 128<<20 {
-			return errors.New("Windscribe settings exceed 128 MiB")
-		}
 		src, err := os.Open(filepath.Join(dir, name))
 		if err != nil {
 			return err
@@ -142,11 +135,15 @@ func snapshot(dir string, mem storage.Storage) error {
 			src.Close()
 			return err
 		}
-		_, err = io.CopyN(dst, src, info.Size())
+		n, err := io.Copy(dst, io.LimitReader(src, maxSnapshotBytes-total+1))
 		src.Close()
 		closeErr := dst.Close()
 		if err != nil || closeErr != nil {
 			return errors.New("could not copy Windscribe settings into memory")
+		}
+		total += n
+		if total > maxSnapshotBytes {
+			return errors.New("Windscribe settings exceed 128 MiB")
 		}
 	}
 	if meta.Zero() {
