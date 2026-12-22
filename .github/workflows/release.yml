@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: packages
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch tested packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ws-config-linux
+          path: dist
+      - name: Check both archives
+        working-directory: dist
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          for arch in amd64 arm64; do
+            tar -tzf "ws-config-linux-$arch.tar.gz" | sort | diff -u <(printf '%s\n' README.md ws-config) -
+          done
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            ws-config-linux-amd64.tar.gz ws-config-linux-arm64.tar.gz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ws-config $GITHUB_REF_NAME" \
+            --notes "Download the Linux archive for your CPU and SHA256SUMS. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#installation) for checksum verification and setup." \
+            --generate-notes

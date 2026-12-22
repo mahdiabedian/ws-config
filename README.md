@@ -1,90 +1,110 @@
-# خروجی Windscribe برای Mihomo و sing-box
+# ws-config
 
-این ابزار روی لینوکس فهرست سرورهای پروکسی حساب را از تنظیمات افزونهٔ Windscribe در پروفایل Default مرورگر Google Chrome می‌خواند. با افزونهٔ 4.3.2، Mihomo 1.19.35 و sing-box 1.14.10 امتحان شده است. برای اجرای آن به دسترسی روت یا اپ دسکتاپ نیازی نیست.
+Export Windscribe HTTPS proxy profiles from Google Chrome on Linux for **Mihomo (Clash Meta)** and **sing-box**. Choose the current Windscribe location or benchmark all eligible servers and start with the fastest confirmed one.
 
-## دریافت نسخهٔ لینوکس
+[Latest release](https://github.com/mahdiabedian/ws-config/releases/latest) · [Linux builds](https://github.com/mahdiabedian/ws-config/actions/workflows/build.yml) · [Release workflow](https://github.com/mahdiabedian/ws-config/actions/workflows/release.yml)
 
-در [GitHub Actions](https://github.com/mahdiabedian/ws-config/actions/workflows/build.yml) یک اجرای موفق را باز کن و از بخش Artifacts بستهٔ `ws-config-linux` را بگیر. پس از باز کردن فایل ZIP، در پوشهٔ استخراج‌شده دستورهای زیر را اجرا کن. برای سیستم‌های ARM64 به جای `amd64` از `arm64` استفاده کن.
+> **Keep the generated profiles private.** They contain your Windscribe proxy username and password in plain text. Keep them out of source control, public links and online configuration converters.
+
+## Installation
+
+Use a writable directory on your Linux machine. Sign in to the Windscribe extension in Chrome's **Default** profile and open the location list to refresh the local server catalog. You can run ws-config without root or the Windscribe desktop app.
+
+Download the archive for your CPU and `SHA256SUMS` from [Releases](https://github.com/mahdiabedian/ws-config/releases/latest), or use the following commands with an authenticated GitHub CLI. Use `amd64` for x86-64 or `arm64` for AArch64.
 
 ```sh
-sha256sum -c SHA256SUMS
-tar -xzf ws-config-linux-amd64.tar.gz
+arch=amd64
+gh release download --repo mahdiabedian/ws-config \
+  --pattern "ws-config-linux-$arch.tar.gz" --pattern SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf "ws-config-linux-$arch.tar.gz"
 ./ws-config -h
 ```
 
-هر بار که تغییرات به شاخهٔ main ارسال می‌شوند، تست‌ها و بیلد به‌صورت خودکار اجرا می‌شوند. تست‌ها از داده‌های ساختگی استفاده می‌کنند. کانفیگ شخصی را باید روی سیستم خودت بسازی.
+Check that the archive reports `OK` before extracting it. Each archive contains the executable and this README.
 
-## ساخت پروفایل و انتخاب سریع‌ترین سرورها
+## Quick start
 
-در پوشهٔ پروژه اجرا کن.
-
-```sh
-./ws-config -all
-```
-
-ابزار پروفایل‌های زیر را داخل پوشهٔ `private` کنار فایل اجرایی می‌سازد. فقط یکی از فایل‌های متناسب با کلاینت را به‌عنوان پروفایل محلی وارد و فعال کن. با اجرای دوباره، خروجی‌های مربوط به همان دستور جایگزین می‌شوند.
-
-| محتوا | Clash Meta / Mihomo | sing-box |
-|---|---|---|
-| پنج سرور برتر | `windscribe-best-mihomo.yaml` | `windscribe-best-sing-box.json` |
-| همهٔ سرورها | `windscribe-all-mihomo.yaml` | `windscribe-all-sing-box.json` |
-| لوکیشن فعلی با دستور `-export` | `windscribe-mihomo.yaml` | `windscribe-sing-box.json` |
-
-در خروجی تست، سریع‌ترین سرور تأییدشده انتخاب پیش‌فرض گروه Windscribe است. بقیه را می‌توانی دستی انتخاب کنی. فایل کامل شامل سرورهای ناموفق هم هست. بعد از هر تست پروفایل را دوباره بارگذاری کن. اگر کلاینت انتخاب قبلی را حفظ کرده، اولین سرور گروه را انتخاب کن. ابزار فقط هنگام اجرای دستور تست می‌کند.
-
-**فایل‌های کانفیگ خصوصی‌اند.** نام کاربری و رمز اختصاصی پروکسی در فایل‌ها به‌صورت متن ساده ذخیره می‌شوند. آن‌ها را در گیت، لینک عمومی یا سرویس تبدیل کانفیگ قرار نده. فایل گزارش `private/speed.csv` رمز ندارد.
-
-## روش مقایسه
-
-- فهرست ذخیره‌شدهٔ افزونه مبناست. منطقه‌های غیرفعال، گروه‌های خارج از سطح اشتراک، گروه‌های فاقد سرور و آدرس‌های تکراری کنار گذاشته می‌شوند. برای به‌روزرسانی، اول فهرست لوکیشن‌ها را داخل افزونه باز کن.
-- هر بار ابتدا یک بایت از [سرور تست Cloudflare](https://github.com/cloudflare/speedtest) از طریق همان پروکسی HTTPS دریافت می‌شود. ستون `connect_ms` زمان کل همین درخواست شامل DNS، اتصال و مذاکرهٔ TLS است. سپس زمان دانلود درخواست دوم برای اندازه‌گیری سرعت بر حسب مگابیت بر ثانیه استفاده می‌شود. برای هر جفت درخواست ۱۰ ثانیه فرصت در نظر گرفته شده است. فقط پاسخ HTTP 200 با تعداد بایت مورد انتظار معتبر است.
-- مرحلهٔ اول برای هر سرور ۱۲۸ کیبی‌بایت با حداکثر ۶ تست هم‌زمان دانلود می‌کند. تا ۱۵ سرور سریع‌تر وارد مرحلهٔ نهایی می‌شوند. برای هر کدام دو بار ۵۱۲ کیبی‌بایت، این بار تک‌به‌تک و با ترتیب معکوس در دور دوم، دانلود می‌شود. پنج سرور با بیشترین میانگین سرعت و دو دانلود موفق انتخاب می‌شوند. برای سرعت مساوی، زمان اتصال مرحلهٔ اول تعیین‌کننده است.
-- در گزارش، `screened` یعنی مرحلهٔ اول موفق بوده و `confirmed` یعنی هر دو دور نهایی هم موفق بوده‌اند. ستون `selected` برندگان را مشخص می‌کند. اگر تعداد موفق‌ها کمتر از پنج باشد، فقط همان‌ها انتخاب می‌شوند. اگر هیچ سروری تأیید نشود، گزارش خطا به‌روزرسانی می‌شود و کانفیگ‌های قبلی دست‌نخورده می‌مانند.
-- با ۳۶۷ سرور، حداکثر حجم نمونه‌ها حدود ۶۱ MiB به‌علاوهٔ سربار است. سرعت به وضعیت لحظه‌ای شبکه، اندازهٔ نمونه، رقابت تست‌های موازی و مسیر Cloudflare بستگی دارد. برای دقت بیشتر، دانلودهای دیگر را موقتاً متوقف کن و تعداد تست‌های هم‌زمان را کم کن. برای لغو، Ctrl+C بزن.
-
-## تنظیمات دلخواه
-
-فقط فایل کامل را بدون تست و به ترتیب فهرست افزونه می‌سازد. فایل بهترین‌ها و گزارشِ اجرای قبلی تغییری نمی‌کنند.
-
-```sh
-./ws-config -all -skip-test
-```
-
-انتخاب ده سرور، با بررسی مجدد حداکثر ۳۰ سرور در هر دور نهایی
-
-```sh
-./ws-config -all -top 10
-```
-
-تست کم‌مصرف با دو درخواست هم‌زمان در مرحلهٔ اول
-
-```sh
-./ws-config -all -workers 2 -quick-kib 32 -final-kib 256
-```
-
-برای خروجی فقط یک لوکیشن، آن را در افزونه انتخاب و متصل کن. در حالت خاموش آخرین لوکیشن ذخیره‌شده استفاده می‌شود.
+For a single location, select it in Chrome and connect once. If the extension is off, the tool uses the last saved location.
 
 ```sh
 ./ws-config -export
 ```
 
-برای تغییر پورت محلی به هر دستور مثلاً `-port 17891` اضافه کن. پورت سرور Windscribe از افزونه خوانده می‌شود. اگر خطای 407 گرفتی، ورود و اتصال افزونه را بررسی کن و دوباره خروجی بگیر. اگر خطای خواندن تنظیمات گرفتی، چند ثانیه بعد دوباره امتحان کن.
+To test every eligible server and select up to five winners, run the following command. The default benchmark uses about 61 MiB of download samples for 367 servers, plus connection overhead.
 
-## استفاده و تست
+```sh
+./ws-config -all
+```
 
-پورت محلی پیش‌فرض برای HTTP و SOCKS5 برابر `127.0.0.1:17890` است. فقط یک پروفایل را هم‌زمان روی این پورت فعال کن و همین آدرس را به برنامه‌های مورد نظر بده. برای بررسی اتصال بعد از فعال‌سازی کلاینت می‌توانی از این دستور استفاده کنی.
+Import **one** profile from the `private/` directory next to the executable. Running the same command again replaces its previous output.
+
+| Profile | Mihomo | sing-box |
+| --- | --- | --- |
+| Fastest confirmed servers | `windscribe-best-mihomo.yaml` | `windscribe-best-sing-box.json` |
+| All eligible servers | `windscribe-all-mihomo.yaml` | `windscribe-all-sing-box.json` |
+| Current location | `windscribe-mihomo.yaml` | `windscribe-sing-box.json` |
+
+Start the client and point your apps at **127.0.0.1:17890** over HTTP or SOCKS5. Only one client can listen on that port at a time. Test the connection with curl.
 
 ```sh
 curl --noproxy '' --proxy socks5h://127.0.0.1:17890 -I https://example.com/
 ```
 
-فقط ترافیک TCP برنامه‌هایی که از پروکسی استفاده می‌کنند از این مسیر عبور می‌کند. TUN، تونل UDP و تغییر DNS کل سیستم در این فایل‌ها فعال نیستند. نام سرور Windscribe باید روی سیستم قابل حل باشد. ابزار تنظیمات مرورگر و شبکه را تغییر نمی‌دهد.
+The ranked profiles put the fastest confirmed server first in the **Windscribe** selector. Reload the profile after a new benchmark. If your client remembers an earlier choice, select the first server manually. The full catalog includes servers that failed a test.
 
-## ساخت از سورس
+These profiles handle TCP traffic from apps configured to use the proxy. They leave system DNS, browser settings, TUN and UDP routing unchanged. Your system must be able to resolve the Windscribe proxy hostnames.
+
+## Commands
+
+| Goal | Command |
+| --- | --- |
+| Export all servers without network tests | `./ws-config -all -skip-test` |
+| Select up to ten winners | `./ws-config -all -top 10` |
+| Reduce sample sizes and concurrency | `./ws-config -all -workers 2 -quick-kib 32 -final-kib 256` |
+| Change the local listening port | `./ws-config -export -port 17891` |
+
+The `-skip-test` option preserves the previous winners and speed report. The `-port` option works with both export modes. The upstream port comes from the extension.
+
+## How rankings work
+
+1. **Read the catalog.** The tool reads a snapshot of the extension's local settings in memory. It skips inactive regions, groups outside your plan, empty groups and duplicate hosts.
+2. **Screen servers.** Up to six workers each download 128 KiB per server through its HTTPS proxy. Each sample starts with a one-byte request to [Cloudflare Speed Test](https://github.com/cloudflare/speedtest). The report records that request's elapsed time as `connect_ms`, including connection setup. The next request measures download speed in Mbps. Both requests must finish within ten seconds and return HTTP 200 with the expected byte counts.
+3. **Retest finalists.** Up to three times the requested number of winners advance. By default, the 15 fastest candidates each get two sequential 512 KiB downloads. The second round reverses the order. Both downloads must succeed. The tool ranks finalists by mean speed and breaks ties using the initial connection time.
+
+Open `private/speed.csv` for the results. The report contains no proxy credentials. The `screened` status marks a successful initial test, `confirmed` marks two successful final tests, and `selected` identifies the winners. If no server qualifies, the tool updates the report and keeps previous profiles intact.
+
+Rankings reflect current network conditions and the path to Cloudflare. Pause competing downloads or reduce `-workers` for more consistent measurements. Press Ctrl+C to cancel. Tests run only when requested.
+
+## Troubleshooting
+
+- **Missing settings or empty catalog** — Check the Chrome Default profile, sign in and open the extension's location list. Retry after a few seconds if Chrome was updating its settings.
+- **Proxy HTTP 407** — Reconnect the extension, sign in again if needed and regenerate the profile.
+- **Port already in use** — Stop the other client or choose another local port with `-port`.
+
+Tested with Windscribe for Chrome 4.3.2, Mihomo 1.19.35 and sing-box 1.14.10. Changes to the extension's local storage format or server names may require an update.
+
+## Build and release
+
+With Go 1.22 or newer, run the tests and build locally.
 
 ```sh
 go test ./...
 go build -trimpath -o ws-config .
 ```
 
-این پروژه مستقل است. مرجع‌ها شامل [کد افزونهٔ Windscribe](https://github.com/Windscribe/browser-extension-mv3)، [تنظیمات HTTP در Mihomo](https://wiki.metacubex.one/en/config/proxies/http/) و [تنظیمات HTTP در sing-box](https://sing-box.sagernet.org/configuration/outbound/http/) هستند.
+Pull requests and pushes to `main` run checks and tests with synthetic data, then build Linux AMD64 and ARM64 archives. Download the `ws-config-linux` artifact from a successful Actions run to try a development build. Personal profiles are generated locally.
+
+To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH` from the intended commit. For example, replace the version below with the next unused version.
+
+```sh
+version=v0.1.1
+git tag -a "$version" -m "ws-config $version"
+git push origin "$version"
+```
+
+The release workflow runs the same build on the tagged commit, checks the archives and publishes both packages and `SHA256SUMS` to GitHub Releases.
+
+## References
+
+This is an independent project. See the [Windscribe browser extension](https://github.com/Windscribe/browser-extension-mv3), [Mihomo HTTP proxy configuration](https://wiki.metacubex.one/en/config/proxies/http/) and [sing-box HTTP outbound configuration](https://sing-box.sagernet.org/configuration/outbound/http/).
