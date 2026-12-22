@@ -78,6 +78,7 @@ func TestBenchmark(t *testing.T) {
 		prefix := filepath.Join(dir, "windscribe-"+test.prefix)
 		y, _ := os.ReadFile(prefix + "-mihomo.yaml")
 		j, _ := os.ReadFile(prefix + "-sing-box.json")
+		verifyThrone(t, prefix+"-throne.json", rows[:test.count])
 		var m struct{ Proxies []object }
 		var sb struct{ Outbounds []object }
 		if yaml.Unmarshal(y, &m) != nil || json.Unmarshal(j, &sb) != nil || len(m.Proxies) != test.count || len(sb.Outbounds) != test.count+1 {

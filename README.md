@@ -1,6 +1,6 @@
 # ws-config
 
-Export Windscribe HTTPS proxy profiles from Google Chrome on Linux for **Mihomo (Clash Meta)** and **sing-box**. Choose the current Windscribe location or benchmark all eligible servers and start with the fastest confirmed one.
+Export Windscribe HTTPS proxy profiles from Google Chrome on Linux for **Throne**, **Mihomo (Clash Meta)** and **sing-box**. Choose the current Windscribe location or benchmark all eligible servers and start with the fastest confirmed one.
 
 [Latest release](https://github.com/mahdiabedian/ws-config/releases/latest) · [Linux builds](https://github.com/mahdiabedian/ws-config/actions/workflows/build.yml) · [Release workflow](https://github.com/mahdiabedian/ws-config/actions/workflows/release.yml)
 
@@ -37,15 +37,32 @@ To test every eligible server and select up to five winners, run the following c
 ./ws-config -all
 ```
 
-Import **one** profile from the `private/` directory next to the executable. Running the same command again replaces its previous output.
+Find the generated files in `private/` next to the executable. Running the same command again replaces its previous output.
 
-| Profile | Mihomo | sing-box |
-| --- | --- | --- |
-| Fastest confirmed servers | `windscribe-best-mihomo.yaml` | `windscribe-best-sing-box.json` |
-| All eligible servers | `windscribe-all-mihomo.yaml` | `windscribe-all-sing-box.json` |
-| Current location | `windscribe-mihomo.yaml` | `windscribe-sing-box.json` |
+| Profile | Throne servers | Mihomo | sing-box |
+| --- | --- | --- | --- |
+| Fastest confirmed servers | `windscribe-best-throne.json` | `windscribe-best-mihomo.yaml` | `windscribe-best-sing-box.json` |
+| All eligible servers | `windscribe-all-throne.json` | `windscribe-all-mihomo.yaml` | `windscribe-all-sing-box.json` |
+| Current location | `windscribe-throne.json` | `windscribe-mihomo.yaml` | `windscribe-sing-box.json` |
 
-Start the client and point your apps at **127.0.0.1:17890** over HTTP or SOCKS5. Only one client can listen on that port at a time. Test the connection with curl.
+### Throne and TUN mode
+
+Throne imports server lists and routing profiles separately. Every successful export includes two routing options. You only need to import the routing profile once.
+
+1. Import **one** `*-throne.json` server list into a new group in Throne. You can also paste its contents into the profile list. Select the first entry in the ranked list for the fastest confirmed server. If you already have the servers, skip this step.
+2. For TUN mode, copy the contents of **one** routing file below. Open **Routing Settings → Routing → Routing Profiles → Import**, confirm the import and select the new profile.
+3. Save and reconnect. Throne manages its own listener ports. When switching to another VPN, restore your previous routing profile if you need UDP.
+
+| Routing file | Behavior |
+| --- | --- |
+| `throne-route.json` | **Windscribe TCP** uses Throne DNS, rejects UDP and sends TCP to the selected proxy. It adds no direct exceptions. |
+| `throne-route-ir.json` | **Windscribe TCP - Bypass Iran** also routes private networks and traffic matching `geoip-ir` or `geosite-ir` directly, including UDP. Requires those rule sets in Throne. |
+
+These are separate profiles. They do not merge existing custom rules. Both handle DNS first and reject remaining UDP before it reaches the HTTPS proxy. This allows apps that support TCP fallback to retry when QUIC fails. UDP-only traffic outside the direct exceptions will fail. Importing the server list alone leaves Throne's routing unchanged.
+
+### Mihomo and sing-box
+
+Import one profile for your client. Start the client and point your apps at **127.0.0.1:17890** over HTTP or SOCKS5. Only one client can listen on that port at a time. Test the connection with curl.
 
 ```sh
 curl --noproxy '' --proxy socks5h://127.0.0.1:17890 -I https://example.com/
@@ -64,7 +81,7 @@ These profiles handle TCP traffic from apps configured to use the proxy. They le
 | Reduce sample sizes and concurrency | `./ws-config -all -workers 2 -quick-kib 32 -final-kib 256` |
 | Change the local listening port | `./ws-config -export -port 17891` |
 
-The `-skip-test` option preserves the previous winners and speed report. The `-port` option works with both export modes. The upstream port comes from the extension.
+The `-skip-test` option preserves the previous winners and speed report. The `-port` option sets the local port for Mihomo and sing-box in both export modes. The upstream port comes from the extension.
 
 ## How rankings work
 
@@ -82,7 +99,7 @@ Rankings reflect current network conditions and the path to Cloudflare. Pause co
 - **Proxy HTTP 407** — Reconnect the extension, sign in again if needed and regenerate the profile.
 - **Port already in use** — Stop the other client or choose another local port with `-port`.
 
-Tested with Windscribe for Chrome 4.3.2, Mihomo 1.19.35 and sing-box 1.14.10. Changes to the extension's local storage format or server names may require an update.
+Tested with Windscribe for Chrome 4.3.2, Throne 1.4.6, Mihomo 1.19.35 and sing-box 1.14.10. Changes to the extension's local storage format or server names may require an update.
 
 ## Build and release
 
@@ -98,7 +115,7 @@ Pull requests and pushes to `main` run checks and tests with synthetic data, the
 To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH` from the intended commit. For example, replace the version below with the next unused version.
 
 ```sh
-version=v0.1.1
+version=v0.2.1
 git tag -a "$version" -m "ws-config $version"
 git push origin "$version"
 ```
@@ -107,4 +124,4 @@ The release workflow runs the same build on the tagged commit, checks the archiv
 
 ## References
 
-This is an independent project. See the [Windscribe browser extension](https://github.com/Windscribe/browser-extension-mv3), [Mihomo HTTP proxy configuration](https://wiki.metacubex.one/en/config/proxies/http/) and [sing-box HTTP outbound configuration](https://sing-box.sagernet.org/configuration/outbound/http/).
+This is an independent project. See the [Windscribe browser extension](https://github.com/Windscribe/browser-extension-mv3), [Throne](https://github.com/throneproj/Throne), [Mihomo HTTP proxy configuration](https://wiki.metacubex.one/en/config/proxies/http/) and [sing-box HTTP outbound configuration](https://sing-box.sagernet.org/configuration/outbound/http/).

@@ -55,16 +55,6 @@ func report(rows []result, top int) []byte {
 	return buf.Bytes()
 }
 
-func addProfiles(files map[string][]byte, s settings, nodes []candidate, prefix string, port int) error {
-	y, j, err := render(s, nodes, port)
-	if err != nil {
-		return err
-	}
-	files[prefix+"-mihomo.yaml"] = y
-	files[prefix+"-sing-box.json"] = j
-	return nil
-}
-
 func writeResults(dir string, s settings, rows []result, top, port int) error {
 	files := map[string][]byte{"speed.csv": report(rows, top)}
 	var all, best []candidate

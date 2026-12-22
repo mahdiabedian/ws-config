@@ -64,25 +64,25 @@ func proxyField(field string) (string, error) {
 	return string(value), nil
 }
 
-func profiles(s settings, l location, port int) ([]byte, []byte, error) {
+func (l location) candidates() []candidate {
 	var nodes []candidate
 	for i, host := range l.nodes {
 		nodes = append(nodes, candidate{fmt.Sprintf("%s %02d", l.name, i+1), host})
 	}
-	return render(s, nodes, port)
+	return nodes
 }
 
-func render(s settings, nodes []candidate, port int) ([]byte, []byte, error) {
+func addProfiles(files map[string][]byte, s settings, nodes []candidate, prefix string, port int) error {
 	if len(nodes) == 0 {
-		return nil, nil, errors.New("no nodes to export")
+		return errors.New("no nodes to export")
 	}
 	username, err := proxyField(s.ServerCredentials.Username)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 	password, err := proxyField(s.ServerCredentials.Password)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 
 	var names []string
@@ -90,7 +90,7 @@ func render(s settings, nodes []candidate, port int) ([]byte, []byte, error) {
 	for _, item := range nodes {
 		name, node := item.Name, item.Host
 		if !nodeName.MatchString(node) {
-			return nil, nil, errors.New("invalid Windscribe node")
+			return errors.New("invalid Windscribe node")
 		}
 		names = append(names, name)
 		proxies = append(proxies, object{
@@ -112,7 +112,7 @@ func render(s settings, nodes []candidate, port int) ([]byte, []byte, error) {
 		"rules":        []string{"MATCH," + group},
 	})
 	if err != nil {
-		return nil, nil, errors.New("could not encode Mihomo profile")
+		return errors.New("could not encode Mihomo profile")
 	}
 	selector := object{"type": "selector", "tag": group, "outbounds": names, "default": names[0]}
 	sb, err := json.MarshalIndent(object{
@@ -123,7 +123,9 @@ func render(s settings, nodes []candidate, port int) ([]byte, []byte, error) {
 		"route":     object{"final": group, "default_domain_resolver": "system"},
 	}, "", "  ")
 	if err != nil {
-		return nil, nil, errors.New("could not encode sing-box profile")
+		return errors.New("could not encode sing-box profile")
 	}
-	return mihomo, append(sb, '\n'), nil
+	files[prefix+"-mihomo.yaml"] = mihomo
+	files[prefix+"-sing-box.json"] = append(sb, '\n')
+	return addThrone(files, prefix, outbounds)
 }

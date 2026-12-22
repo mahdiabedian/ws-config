@@ -50,8 +50,8 @@ func TestProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	y, j, err := profiles(s, l, 17890)
-	if err != nil {
+	files := map[string][]byte{}
+	if err := addProfiles(files, s, l.candidates(), "windscribe", 17890); err != nil {
 		t.Fatal(err)
 	}
 	var m struct {
@@ -63,7 +63,7 @@ func TestProfiles(t *testing.T) {
 		Inbounds, Outbounds []object
 		Route               object
 	}
-	if yaml.Unmarshal(y, &m) != nil || json.Unmarshal(j, &b) != nil {
+	if yaml.Unmarshal(files["windscribe-mihomo.yaml"], &m) != nil || json.Unmarshal(files["windscribe-sing-box.json"], &b) != nil {
 		t.Fatal("invalid profiles")
 	}
 	if m.AllowLAN || len(m.Proxies) != 2 || m.Rules[0] != "MATCH,Windscribe" || b.Inbounds[0]["listen"] != "127.0.0.1" || len(b.Outbounds) != 3 || b.Route["final"] != "Windscribe" {
@@ -82,7 +82,7 @@ func TestProfiles(t *testing.T) {
 		}
 	}
 	s.ServerCredentials.Password = ""
-	if _, _, err := profiles(s, l, 17890); err == nil {
+	if err := addProfiles(files, s, l.candidates(), "windscribe", 17890); err == nil {
 		t.Fatal("accepted empty login")
 	}
 }
@@ -109,15 +109,15 @@ func TestLocalExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	y, j, err := profiles(s, l, 17890)
-	if err != nil {
+	files := map[string][]byte{}
+	if err := addProfiles(files, s, l.candidates(), "windscribe", 17890); err != nil {
 		t.Fatal(err)
 	}
 	output := filepath.Join(home, "private")
-	if err := save(output, y, j); err != nil {
+	if err := saveFiles(output, files); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json"} {
+	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json", "windscribe-throne.json", "throne-route.json", "throne-route-ir.json"} {
 		path := filepath.Join(output, name)
 		info, err := os.Stat(path)
 		if err != nil || info.Mode().Perm() != 0600 {
@@ -131,7 +131,7 @@ func TestLocalExport(t *testing.T) {
 	if err := os.Chmod(output, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if save(output, y, j) == nil {
+	if saveFiles(output, files) == nil {
 		t.Fatal("accepted unsafe directory")
 	}
 }
