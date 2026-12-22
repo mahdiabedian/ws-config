@@ -1,0 +1,8 @@
+/ws-config
+/dist/
+/private/
+*.yaml
+*.yml
+!.github/workflows/*.yml
+*.json
+*.csv

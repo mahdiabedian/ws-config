@@ -1,0 +1,137 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/syndtr/goleveldb/leveldb"
+	"go.yaml.in/yaml/v3"
+)
+
+func example() settings {
+	var s settings
+	s.ProxyPort = 443
+	s.CurrentDataCenter.City = "Milan"
+	s.CurrentDataCenter.Nick = "Galleria"
+	s.CurrentDataCenter.Hosts = []host{{"it-010.totallyacdn.com"}, {"it-009.totallyacdn.com"}, {"it-010.totallyacdn.com"}}
+	s.ServerCredentials.Username = base64.StdEncoding.EncodeToString([]byte("12345"))
+	s.ServerCredentials.Password = base64.StdEncoding.EncodeToString([]byte("pa:ss # word!"))
+	return s
+}
+
+func TestSelection(t *testing.T) {
+	s := example()
+	s.Proxy.Status = "off"
+	s.Proxy.Hosts = []host{{"ca-001.windscribe.com"}}
+	l, err := s.selected()
+	if err != nil || len(l.nodes) != 2 || l.nodes[0] != "it-010.totallyacdn.com" {
+		t.Fatal("wrong offline selection")
+	}
+	s.Proxy.Status = "on"
+	l, err = s.selected()
+	if err != nil || len(l.nodes) != 1 || l.nodes[0] != "ca-001.windscribe.com" {
+		t.Fatal("wrong online selection")
+	}
+	for _, bad := range []string{"it-009.totallyacdn.com.attacker.test", "it-009.example.com", "127.0.0.1", "it-009.windscribe.com:443", ""} {
+		s.Proxy.Hosts = []host{{bad}}
+		if _, err := s.selected(); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+func TestProfiles(t *testing.T) {
+	s := example()
+	l, err := s.selected()
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, j, err := profiles(s, l, 17890)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Proxies  []object
+		AllowLAN bool `yaml:"allow-lan"`
+		Rules    []string
+	}
+	var b struct {
+		Inbounds, Outbounds []object
+		Route               object
+	}
+	if yaml.Unmarshal(y, &m) != nil || json.Unmarshal(j, &b) != nil {
+		t.Fatal("invalid profiles")
+	}
+	if m.AllowLAN || len(m.Proxies) != 2 || m.Rules[0] != "MATCH,Windscribe" || b.Inbounds[0]["listen"] != "127.0.0.1" || len(b.Outbounds) != 3 || b.Route["final"] != "Windscribe" {
+		t.Fatal("bad routing")
+	}
+	for i, node := range l.nodes {
+		p, q := m.Proxies[i], b.Outbounds[i+1]
+		tls := q["tls"].(object)
+		if p["skip-cert-verify"] != false || p["tls"] != true || p["sni"] != node || tls["enabled"] != true || tls["insecure"] != false || tls["server_name"] != node {
+			t.Fatal("TLS misconfigured")
+		}
+		for _, o := range []object{p, q} {
+			if o["type"] != "http" || o["server"] != node || o["username"] != "12345" || o["password"] != "pa:ss # word!" {
+				t.Fatal("proxy mismatch")
+			}
+		}
+	}
+	s.ServerCredentials.Password = ""
+	if _, _, err := profiles(s, l, 17890); err == nil {
+		t.Fatal("accepted empty login")
+	}
+}
+
+func TestLocalExport(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", "google-chrome", "Default", "Local Extension Settings", extensionID)
+	db, err := leveldb.OpenFile(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	data, _ := json.Marshal(example())
+	data = append(data[:len(data)-1], []byte(`,"session":{"sessionData":{"session_auth_hash":"must-not-export"}}}`)...)
+	if err := db.Put([]byte("1"), data, nil); err != nil {
+		t.Fatal(err)
+	}
+	s, err := loadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := s.selected()
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, j, err := profiles(s, l, 17890)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(home, "private")
+	if err := save(output, y, j); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json"} {
+		path := filepath.Join(output, name)
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0600 {
+			t.Fatal("bad permissions")
+		}
+		content, err := os.ReadFile(path)
+		if err != nil || strings.Contains(string(content), "must-not-export") {
+			t.Fatal("unexpected session data")
+		}
+	}
+	if err := os.Chmod(output, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if save(output, y, j) == nil {
+		t.Fatal("accepted unsafe directory")
+	}
+}
