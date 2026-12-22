@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/syndtr/goleveldb/leveldb"
@@ -47,15 +48,29 @@ type settings struct {
 	ServerCredentials struct{ Username, Password string }
 }
 
+func settingsDir() (string, error) {
+	if runtime.GOOS == "windows" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(base, "Google", "Chrome", "User Data", "Default", "Local Extension Settings", extensionID), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".config", "google-chrome", "Default", "Local Extension Settings", extensionID), nil
+}
+
 // Query the extension's current configuration in memory. Never open the
 // live database with LevelDB, which would take a lock or replay its journal.
 func loadSettings() (settings, error) {
 	var state settings
-	home, err := os.UserHomeDir()
+	dir, err := settingsDir()
 	if err != nil {
 		return state, err
 	}
-	dir := filepath.Join(home, ".config", "google-chrome", "Default", "Local Extension Settings", extensionID)
 	mem := storage.NewMemStorage()
 	defer mem.Close()
 	if err := snapshot(dir, mem); err != nil {

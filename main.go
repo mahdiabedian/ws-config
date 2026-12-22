@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 )
 
 func saveFiles(dir string, files map[string][]byte) error {
@@ -15,7 +16,10 @@ func saveFiles(dir string, files map[string][]byte) error {
 		return err
 	}
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+	if err != nil || info.Mode().Type() != os.ModeDir {
+		return errors.New("output must be a private directory, not a symlink")
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0 {
 		return errors.New("output must be a private directory (0700), not a symlink")
 	}
 	for name, data := range files {

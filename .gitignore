@@ -1,4 +1,5 @@
 /ws-config
+/ws-config.exe
 /dist/
 /private/
 *.yaml

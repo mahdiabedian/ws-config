@@ -1,14 +1,16 @@
 # ws-config
 
-Export Windscribe HTTPS proxy profiles from Google Chrome on Linux for **Throne**, **Mihomo (Clash Meta)** and **sing-box**. Choose the current Windscribe location or benchmark all eligible servers and start with the fastest confirmed one.
+Export Windscribe HTTPS proxy profiles from Google Chrome on Linux and Windows for **Throne**, **Mihomo (Clash Meta)** and **sing-box**. Choose the current Windscribe location or benchmark all eligible servers and start with the fastest confirmed one.
 
-[Latest release](https://github.com/mahdiabedian/ws-config/releases/latest) · [Linux builds](https://github.com/mahdiabedian/ws-config/actions/workflows/build.yml) · [Release workflow](https://github.com/mahdiabedian/ws-config/actions/workflows/release.yml)
+[Latest release](https://github.com/mahdiabedian/ws-config/releases/latest) · [Builds](https://github.com/mahdiabedian/ws-config/actions/workflows/build.yml) · [Release workflow](https://github.com/mahdiabedian/ws-config/actions/workflows/release.yml)
 
 > **Keep the generated profiles private.** They contain your Windscribe proxy username and password in plain text. Keep them out of source control, public links and online configuration converters.
 
 ## Installation
 
-Use a writable directory on your Linux machine. Sign in to the Windscribe extension in Chrome's **Default** profile and open the location list to refresh the local server catalog. You can run ws-config without root or the Windscribe desktop app.
+Use a writable private directory (on Windows, pick a folder under your user profile). Sign in to the Windscribe extension in Chrome's **Default** profile and open the location list to refresh the local server catalog. You can run ws-config without root/administrator privileges or the Windscribe desktop app.
+
+### Linux
 
 Download the archive for your CPU and `SHA256SUMS` from [Releases](https://github.com/mahdiabedian/ws-config/releases/latest), or use the following commands with an authenticated GitHub CLI. Use `amd64` for x86-64 or `arm64` for AArch64.
 
@@ -23,7 +25,27 @@ tar -xzf "ws-config-linux-$arch.tar.gz"
 
 Check that the archive reports `OK` before extracting it. Each archive contains the executable and this README.
 
+### Windows
+
+Download the `.zip` archive for your CPU and `SHA256SUMS` from [Releases](https://github.com/mahdiabedian/ws-config/releases/latest), or run the following commands in PowerShell with an authenticated GitHub CLI. Use `amd64` for x86-64 or `arm64` for ARM64.
+
+```powershell
+$arch = "amd64"
+$archive = "ws-config-windows-$arch.zip"
+gh release download --repo mahdiabedian/ws-config `
+  --pattern $archive --pattern SHA256SUMS
+$expected = (Select-String -Path SHA256SUMS -Pattern "\s\*?$([regex]::Escape($archive))$" | Select-Object -First 1).Line.Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)[0]
+$actual = (Get-FileHash $archive -Algorithm SHA256).Hash
+if (-not $expected -or $actual -ne $expected) { throw "Checksum mismatch for $archive" }
+Expand-Archive -Path $archive -DestinationPath . -Force
+.\ws-config.exe -h
+```
+
+Confirm the checksum passes before extracting. Each archive contains `ws-config.exe` and this README.
+
 ## Quick start
+
+On Windows, replace `./ws-config` with `.\ws-config.exe` in the commands below.
 
 For a single location, select it in Chrome and connect once. If the extension is off, the tool uses the last saved location.
 
@@ -110,7 +132,7 @@ go test ./...
 go build -trimpath -o ws-config .
 ```
 
-Pull requests and pushes to `main` run checks and tests with synthetic data, then build Linux AMD64 and ARM64 archives. Download the `ws-config-linux` artifact from a successful Actions run to try a development build. Personal profiles are generated locally.
+Pull requests and pushes to `main` run checks and tests on Linux and Windows with synthetic data, then build Linux and Windows AMD64 and ARM64 archives. Download the `ws-config-packages` artifact from a successful Actions run to try a development build. Personal profiles are generated locally.
 
 To publish a release, push a new tag matching `vMAJOR.MINOR.PATCH` from the intended commit. For example, replace the version below with the next unused version.
 
@@ -120,7 +142,7 @@ git tag -a "$version" -m "ws-config $version"
 git push origin "$version"
 ```
 
-The release workflow runs the same build on the tagged commit, checks the archives and publishes both packages and `SHA256SUMS` to GitHub Releases.
+The release workflow runs the same checks and builds on the tagged commit, verifies the archives and publishes all Linux and Windows packages plus `SHA256SUMS` to GitHub Releases.
 
 ## References
 

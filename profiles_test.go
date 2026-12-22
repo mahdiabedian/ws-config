@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -89,8 +90,14 @@ func TestProfiles(t *testing.T) {
 
 func TestLocalExport(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".config", "google-chrome", "Default", "Local Extension Settings", extensionID)
+	var dir string
+	if runtime.GOOS == "windows" {
+		t.Setenv("LOCALAPPDATA", home)
+		dir = filepath.Join(home, "Google", "Chrome", "User Data", "Default", "Local Extension Settings", extensionID)
+	} else {
+		t.Setenv("HOME", home)
+		dir = filepath.Join(home, ".config", "google-chrome", "Default", "Local Extension Settings", extensionID)
+	}
 	db, err := leveldb.OpenFile(dir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +127,7 @@ func TestLocalExport(t *testing.T) {
 	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json", "windscribe-throne.json", "throne-route.json", "throne-route-ir.json"} {
 		path := filepath.Join(output, name)
 		info, err := os.Stat(path)
-		if err != nil || info.Mode().Perm() != 0600 {
+		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
 			t.Fatal("bad permissions")
 		}
 		content, err := os.ReadFile(path)
@@ -128,10 +135,19 @@ func TestLocalExport(t *testing.T) {
 			t.Fatal("unexpected session data")
 		}
 	}
-	if err := os.Chmod(output, 0755); err != nil {
+	badOut := filepath.Join(home, "not-a-dir")
+	if err := os.WriteFile(badOut, []byte("x"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if saveFiles(output, files) == nil {
-		t.Fatal("accepted unsafe directory")
+	if saveFiles(badOut, files) == nil {
+		t.Fatal("accepted non-directory output")
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(output, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if saveFiles(output, files) == nil {
+			t.Fatal("accepted unsafe directory")
+		}
 	}
 }

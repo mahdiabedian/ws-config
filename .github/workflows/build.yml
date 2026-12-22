@@ -1,4 +1,4 @@
-name: Linux build
+name: Build
 
 on:
   push:
@@ -11,6 +11,31 @@ permissions:
   contents: read
 
 jobs:
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: Check and test on Windows
+        shell: bash
+        run: |
+          go mod download
+          go mod verify
+          go vet ./...
+          go test -count=1 ./...
+      - name: Smoke test Windows binary
+        shell: bash
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/ws-config.exe" .
+          "$RUNNER_TEMP/ws-config.exe" -h
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -27,25 +52,37 @@ jobs:
           go mod verify
           go vet ./...
           go test -race -count=1 ./...
-      - name: Build Linux archives
+      - name: Build Linux and Windows archives
         env:
           CGO_ENABLED: '0'
-          GOOS: linux
         run: |
           mkdir -p dist
           for arch in amd64 arm64; do
-            GOARCH="$arch" go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/ws-config" .
+            GOOS=linux GOARCH="$arch" go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/ws-config" .
             if [ "$arch" = amd64 ]; then "$RUNNER_TEMP/ws-config" -h; fi
             tar -czf "dist/ws-config-linux-$arch.tar.gz" README.md -C "$RUNNER_TEMP" ws-config
+            rm -f "$RUNNER_TEMP/ws-config"
+          done
+          for arch in amd64 arm64; do
+            GOOS=windows GOARCH="$arch" go build -mod=readonly -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/ws-config.exe" .
+            zip -j -q "dist/ws-config-windows-$arch.zip" README.md "$RUNNER_TEMP/ws-config.exe"
+            rm -f "$RUNNER_TEMP/ws-config.exe"
           done
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum ws-config-linux-amd64.tar.gz ws-config-linux-arm64.tar.gz ws-config-windows-amd64.zip ws-config-windows-arm64.zip > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          for arch in amd64 arm64; do
+            tar -tzf "ws-config-linux-$arch.tar.gz" | sort | diff -u <(printf '%s\n' README.md ws-config) -
+            unzip -Z1 "ws-config-windows-$arch.zip" | sort | diff -u <(printf '%s\n' README.md ws-config.exe) -
+          done
       - name: Upload packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ws-config-linux
+          name: ws-config-packages
           path: |
             dist/ws-config-linux-amd64.tar.gz
             dist/ws-config-linux-arm64.tar.gz
+            dist/ws-config-windows-amd64.zip
+            dist/ws-config-windows-arm64.zip
             dist/SHA256SUMS
           if-no-files-found: error
