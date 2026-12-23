@@ -171,7 +171,7 @@ func TestLocalExport(t *testing.T) {
 	if err := saveFiles(output, files); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json", "windscribe-throne.json", "throne-route.json", "throne-route-ir.json"} {
+	for _, name := range []string{"windscribe-mihomo.yaml", "windscribe-sing-box.json", "windscribe-throne.json", "throne-route.json", "throne-route-ir.json", "throne-route-ir-doh.json"} {
 		path := filepath.Join(output, name)
 		info, err := os.Stat(path)
 		if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {

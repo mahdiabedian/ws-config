@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -80,7 +81,7 @@ func proxyField(field string) (string, error) {
 func (l location) candidates() []candidate {
 	var nodes []candidate
 	for i, host := range l.nodes {
-		nodes = append(nodes, candidate{fmt.Sprintf("%s %02d", l.name, i+1), host})
+		nodes = append(nodes, candidate{Name: fmt.Sprintf("%s %02d", l.name, i+1), Host: host})
 	}
 	return nodes
 }
@@ -99,7 +100,7 @@ func addProfiles(files map[string][]byte, s settings, nodes []candidate, prefix 
 	}
 
 	var names []string
-	var proxies, outbounds []object
+	var proxies, outbounds, pinned []object
 	for _, item := range nodes {
 		name, node := item.Name, item.Host
 		if !nodeName.MatchString(node) {
@@ -111,11 +112,19 @@ func addProfiles(files map[string][]byte, s settings, nodes []candidate, prefix 
 			"username": username, "password": password, "tls": true, "sni": node,
 			"skip-cert-verify": false,
 		})
-		outbounds = append(outbounds, object{
+		outbound := object{
 			"tag": name, "type": "http", "server": node, "server_port": s.ProxyPort,
 			"username": username, "password": password,
 			"tls": object{"enabled": true, "server_name": node, "insecure": false},
-		})
+		}
+		outbounds = append(outbounds, outbound)
+		if ip := item.ProxyIP; ip.IsGlobalUnicast() && !ip.IsPrivate() {
+			// Only the dial address changes. TLS must still verify the hostname.
+			entry := maps.Clone(outbound)
+			entry["server"] = ip.String()
+			entry["tag"] = name + " (IP)"
+			pinned = append(pinned, entry)
+		}
 	}
 	const group = "Windscribe"
 	mihomo, err := yaml.Marshal(object{
@@ -140,5 +149,10 @@ func addProfiles(files map[string][]byte, s settings, nodes []candidate, prefix 
 	}
 	files[prefix+"-mihomo.yaml"] = mihomo
 	files[prefix+"-sing-box.json"] = append(sb, '\n')
+	if len(pinned) > 0 {
+		if err := addThrone(files, prefix+"-ip", pinned); err != nil {
+			return err
+		}
+	}
 	return addThrone(files, prefix, outbounds)
 }

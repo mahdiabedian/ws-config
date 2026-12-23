@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +45,7 @@ func TestCatalog(t *testing.T) {
 func TestBenchmark(t *testing.T) {
 	var nodes []candidate
 	for _, id := range []string{"01", "02", "03", "04", "05"} {
-		nodes = append(nodes, candidate{"CA " + id, "ca-" + id + ".windscribe.com"})
+		nodes = append(nodes, candidate{Name: "CA " + id, Host: "ca-" + id + ".windscribe.com"})
 	}
 	o := options{Workers: 3, Top: 1, QuickKiB: 32, FinalKiB: 64}
 	calls := map[string]int{}
@@ -61,7 +62,7 @@ func TestBenchmark(t *testing.T) {
 			return sample{Failure: "timeout"}
 		}
 		if id == "CA 03" {
-			return sample{Mbps: float64(10 * calls[id])}
+			return sample{Mbps: float64(10 * calls[id]), ProxyIP: netip.AddrFrom4([4]byte{192, 0, 2, byte(calls[id])})}
 		}
 		return sample{Mbps: 12}
 	}
@@ -72,6 +73,16 @@ func TestBenchmark(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "private")
 	if err := writeResults(dir, example(), rows, 1, 17890); err != nil {
 		t.Fatal(err)
+	}
+	pinned, err := os.ReadFile(filepath.Join(dir, "windscribe-best-ip-throne.json"))
+	var ipList struct{ Outbounds []object }
+	if err != nil || json.Unmarshal(pinned, &ipList) != nil || len(ipList.Outbounds) != 1 {
+		t.Fatal("expected one IP-based Throne winner")
+	}
+	entry := ipList.Outbounds[0]
+	tls := entry["tls"].(object)
+	if entry["server"] != "192.0.2.2" || tls["server_name"] != "ca-03.windscribe.com" || tls["insecure"] != false || tls["enabled"] != true {
+		t.Fatal("expected final TCP peer with original TLS identity")
 	}
 	for _, test := range []struct {
 		prefix string

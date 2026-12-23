@@ -69,7 +69,9 @@ Find the generated files in `private/` next to the executable. Running the same 
 
 ### Throne and TUN mode
 
-Throne imports server lists and routing profiles separately. Every successful export includes two routing options. You only need to import the routing profile once.
+If the benchmark succeeds but Throne times out looking up proxy hosts, import `windscribe-best-ip-throne.json` into a separate group. A successful `-all` benchmark creates this extra list for winners with a usable IP address. Each entry connects to the IP used by the last successful final download and keeps the original hostname for TLS verification. Run the benchmark again if the addresses change. This file is separate from the hostname list and contains the same private login.
+
+Throne imports server lists and routing profiles separately. Every successful export includes three routing options. You only need to import the routing profile once.
 
 1. Import **one** `*-throne.json` server list into a new group in Throne. You can also paste its contents into the profile list. Select the first entry in the ranked list for the fastest confirmed server. If you already have the servers, skip this step.
 2. For TUN mode, copy the contents of **one** routing file below. Open **Routing Settings → Routing → Routing Profiles → Import**, confirm the import and select the new profile.
@@ -79,8 +81,9 @@ Throne imports server lists and routing profiles separately. Every successful ex
 | --- | --- |
 | `throne-route.json` | **Windscribe TCP** uses Throne DNS, rejects UDP and sends TCP to the selected proxy. It adds no direct exceptions. |
 | `throne-route-ir.json` | **Windscribe TCP - Bypass Iran** also routes private networks and traffic matching `geoip-ir` or `geosite-ir` directly, including UDP. Requires those rule sets in Throne. |
+| `throne-route-ir-doh.json` | **Windscribe TCP - Bypass Iran (DoH)** keeps the same bypass rules and uses Google DNS over HTTPS (`https://8.8.8.8/dns-query`) through the proxy for remote queries. Direct DNS uses `localhost`. These settings apply only to this routing profile. |
 
-These are separate profiles. They do not merge existing custom rules. Both handle DNS first and reject remaining UDP before it reaches the HTTPS proxy. This allows apps that support TCP fallback to retry when QUIC fails. UDP-only traffic outside the direct exceptions will fail. Importing the server list alone leaves Throne's routing unchanged.
+These are separate profiles. They do not merge existing custom rules. All three handle DNS first and reject remaining UDP before it reaches the HTTPS proxy. This allows apps that support TCP fallback to retry when QUIC fails. UDP-only traffic outside the direct exceptions will fail. Importing the server list alone leaves Throne's routing unchanged.
 
 ### Mihomo and sing-box
 
@@ -123,6 +126,7 @@ Rankings reflect current network conditions and the path to Cloudflare. Pause co
 
 - **Missing settings or empty catalog** — Check the Chrome Default profile, sign in and open the extension's location list. Retry after a few seconds if Chrome was updating its settings.
 - **Proxy HTTP 407** — Reconnect the extension, sign in again if needed and regenerate the profile.
+- **Throne times out while the benchmark works** — Check whether Throne's Direct DNS can resolve the proxy hostname on your network. Try the IP list above or use `localhost` for Direct DNS if the system resolver works. Remote DNS handles destinations through the tunnel and can also time out when the proxy hostname lookup fails.
 - **Port already in use** — Stop the other client or choose another local port with `-port`.
 
 Tested with Windscribe for Chrome 4.3.2, Throne 1.4.6, Mihomo 1.19.35 and sing-box 1.14.10. Changes to the extension's local storage format or server names may require an update.

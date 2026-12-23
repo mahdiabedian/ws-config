@@ -61,7 +61,9 @@ func writeResults(dir string, s settings, rows []result, top, port int) error {
 	for _, r := range rows {
 		all = append(all, r.Node)
 		if r.confirmed() && len(best) < top {
-			best = append(best, r.Node)
+			winner := r.Node
+			winner.ProxyIP = r.Final[rounds-1].ProxyIP
+			best = append(best, winner)
 			fmt.Printf("%d. %s  %.2f Mbps\n", len(best), r.Node.Name, r.score())
 		}
 	}

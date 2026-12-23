@@ -8,6 +8,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/netip"
 	"net/url"
 	"sort"
 	"sync"
@@ -17,6 +19,7 @@ import (
 
 type candidate struct {
 	Name, Host string
+	ProxyIP    netip.Addr
 }
 
 func (s settings) catalog() ([]candidate, error) {
@@ -44,7 +47,7 @@ func (s settings) catalog() ([]candidate, error) {
 				}
 				seen[hostname] = true
 				name := fmt.Sprintf("%s / %s %s [%s]", r.CountryCode, g.City, g.Nick, hostname)
-				nodes = append(nodes, candidate{name, hostname})
+				nodes = append(nodes, candidate{Name: name, Host: hostname})
 			}
 		}
 	}
@@ -58,6 +61,7 @@ type sample struct {
 	Mbps    float64
 	Latency time.Duration
 	Failure string
+	ProxyIP netip.Addr
 }
 type result struct {
 	Node  candidate
@@ -104,6 +108,15 @@ func (s settings) tester() (measure, error) {
 func download(ctx context.Context, tr http.RoundTripper, size int) sample {
 	// Warm up the tunnel with one byte, then time a complete download request.
 	var v sample
+	// CONNECT keeps the TCP peer of the HTTPS proxy. Capture that address
+	// from the actual connection instead of doing another DNS lookup.
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(info httptrace.GotConnInfo) {
+			if peer, ok := info.Conn.RemoteAddr().(*net.TCPAddr); ok {
+				v.ProxyIP = peer.AddrPort().Addr().Unmap()
+			}
+		},
+	})
 	for _, count := range []int{1, size} {
 		target := fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=%d", count)
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
