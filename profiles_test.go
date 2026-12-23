@@ -88,6 +88,53 @@ func TestProfiles(t *testing.T) {
 	}
 }
 
+func TestWindscribeHosts(t *testing.T) {
+	s := example()
+	s.WindscribeHosts = true
+	s.ProxyPort = 9443
+	const want = "it-010.windscribe.com"
+	hosts := []host{{"IT-010.totallyacdn.com"}, {want}}
+	s.Proxy.Status, s.Proxy.Hosts = "on", hosts
+	s.Servers.ServerList = []region{{Status: 1, Groups: []center{{Hosts: hosts}}}}
+	l, err := s.selected()
+	if err != nil || len(l.nodes) != 1 || l.nodes[0] != want || l.port != 9443 {
+		t.Fatal("wrong selected endpoint")
+	}
+	nodes, err := s.catalog()
+	if err != nil || len(nodes) != 1 || nodes[0].Host != want || !strings.Contains(nodes[0].Name, want) {
+		t.Fatal("wrong catalog endpoint")
+	}
+	files := map[string][]byte{}
+	if err := addProfiles(files, s, nodes, "test", 17890); err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Proxies []object
+		Local   int `yaml:"mixed-port"`
+	}
+	if err := yaml.Unmarshal(files["test-mihomo.yaml"], &m); err != nil {
+		t.Fatal(err)
+	}
+	if p := m.Proxies[0]; m.Local != 17890 || p["server"] != want || p["sni"] != want || p["port"] != 9443 || p["skip-cert-verify"] != false {
+		t.Fatal("incorrect Mihomo endpoint")
+	}
+	for _, file := range []string{"test-throne.json", "test-sing-box.json"} {
+		var b struct{ Outbounds []object }
+		if err := json.Unmarshal(files[file], &b); err != nil {
+			t.Fatal(err)
+		}
+		p := b.Outbounds[len(b.Outbounds)-1]
+		tls := p["tls"].(object)
+		if p["server"] != want || p["server_port"] != float64(9443) || tls["server_name"] != want || tls["insecure"] != false {
+			t.Fatalf("incorrect endpoint in %s", file)
+		}
+	}
+	hosts[0].Hostname = "it-010.totallyacdn.com.example.org"
+	if _, err := s.catalog(); err == nil {
+		t.Fatal("accepted invalid hostname with alternate domain enabled")
+	}
+}
+
 func TestLocalExport(t *testing.T) {
 	home := t.TempDir()
 	var dir string

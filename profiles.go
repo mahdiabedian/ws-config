@@ -18,6 +18,19 @@ type object = map[string]any
 // destination hosts from a file, an environment variable or an argument.
 var nodeName = regexp.MustCompile(`^[a-z]{2,4}-[a-z0-9-]+\.(totallyacdn|windscribe)\.com$`)
 
+func (s settings) proxyHostname(h host) (string, error) {
+	name := strings.ToLower(h.Hostname)
+	if !nodeName.MatchString(name) {
+		return "", errors.New("unexpected proxy hostname, export cancelled")
+	}
+	if s.WindscribeHosts {
+		if prefix, ok := strings.CutSuffix(name, ".totallyacdn.com"); ok {
+			name = prefix + ".windscribe.com"
+		}
+	}
+	return name, nil
+}
+
 type location struct {
 	name  string
 	nodes []string
@@ -41,9 +54,9 @@ func (s settings) selected() (location, error) {
 	}
 	seen := map[string]bool{}
 	for _, h := range hosts {
-		name := strings.ToLower(h.Hostname)
-		if !nodeName.MatchString(name) {
-			return l, errors.New("unexpected proxy hostname, export cancelled")
+		name, err := s.proxyHostname(h)
+		if err != nil {
+			return l, err
 		}
 		if !seen[name] {
 			seen[name] = true

@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
-	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -35,9 +35,9 @@ func (s settings) catalog() ([]candidate, error) {
 				continue
 			}
 			for _, h := range g.Hosts {
-				hostname := strings.ToLower(h.Hostname)
-				if !nodeName.MatchString(hostname) {
-					return nil, errors.New("unexpected proxy hostname in server list")
+				hostname, err := s.proxyHostname(h)
+				if err != nil {
+					return nil, err
 				}
 				if seen[hostname] {
 					continue
@@ -147,6 +147,8 @@ func failure(err error) string {
 		return "certificate"
 	case errors.As(err, &dns):
 		return "DNS"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "connection refused"
 	case errors.As(err, &ne) && ne.Timeout():
 		return "timeout"
 	default:

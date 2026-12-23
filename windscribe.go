@@ -45,6 +45,7 @@ type settings struct {
 		Hosts      []host
 	}
 	ProxyPort         int
+	WindscribeHosts   bool `json:"-"`
 	ServerCredentials struct{ Username, Password string }
 }
 

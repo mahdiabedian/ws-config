@@ -46,6 +46,8 @@ func saveFiles(dir string, files map[string][]byte) error {
 func run() error {
 	export := flag.Bool("export", false, "write private profiles including the proxy login for the selected Windscribe location")
 	port := flag.Int("port", 17890, "local mixed HTTP/SOCKS port for Mihomo and sing-box")
+	proxyPort := flag.Int("proxy-port", 0, "Windscribe HTTPS port (443 or 9443, default from Chrome)")
+	windscribeHosts := flag.Bool("windscribe-hosts", false, "use the matching windscribe.com hostname for each totallyacdn.com node")
 	all := flag.Bool("all", false, "export all eligible servers, test downloads and select the fastest")
 	skip := flag.Bool("skip-test", false, "with -all, export without network requests")
 	var o options
@@ -59,6 +61,9 @@ func run() error {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *proxyPort != 0 && *proxyPort != 443 && *proxyPort != 9443 {
+		return errors.New("-proxy-port must be 443 or 9443 (0 uses the extension port)")
+	}
 	if flag.NArg() != 0 || *port < 1024 || *port > 65535 || (*skip && !*all) || !o.valid() {
 		flag.Usage()
 		return errors.New("invalid arguments")
@@ -70,6 +75,10 @@ func run() error {
 	s, err := loadSettings()
 	if err != nil {
 		return err
+	}
+	s.WindscribeHosts = *windscribeHosts
+	if *proxyPort != 0 {
+		s.ProxyPort = *proxyPort
 	}
 	exe, err := os.Executable()
 	if err != nil {

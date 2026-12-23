@@ -102,8 +102,12 @@ These profiles handle TCP traffic from apps configured to use the proxy. They le
 | Select up to ten winners | `./ws-config -all -top 10` |
 | Reduce sample sizes and concurrency | `./ws-config -all -workers 2 -quick-kib 32 -final-kib 256` |
 | Change the local listening port | `./ws-config -export -port 17891` |
+| Try the matching Windscribe hostname on port 443 | `./ws-config -export -windscribe-hosts -proxy-port 443` |
+| Benchmark the alternate hostnames on port 9443 | `./ws-config -all -windscribe-hosts -proxy-port 9443` |
 
-The `-skip-test` option preserves the previous winners and speed report. The `-port` option sets the local port for Mihomo and sing-box in both export modes. The upstream port comes from the extension.
+The `-skip-test` option preserves the previous winners and speed report. The `-port` option sets the local port for Mihomo and sing-box in both export modes. The upstream port comes from the extension unless you set `-proxy-port` to [443 or 9443](https://windscribe.com/knowledge-base/articles/browser-extension-cannot-connect-%28proxy-failure%29).
+
+If several `*.totallyacdn.com` servers resolve to the same private IP and connections are refused, try `-windscribe-hosts`. This replaces the domain with `windscribe.com` while keeping the node label. It uses the new name for DNS, TLS verification and the benchmark. Availability varies by server and network. Neither flag changes Chrome settings. Reimport the generated profiles into your client after changing either option.
 
 ## How rankings work
 

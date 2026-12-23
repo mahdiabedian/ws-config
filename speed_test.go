@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -126,5 +128,8 @@ func TestDownload(t *testing.T) {
 	}
 	if failure(proxyStatus(407)) != "proxy HTTP 407" {
 		t.Fatal("unrecognized proxy error")
+	}
+	if failure(&net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}) != "connection refused" {
+		t.Fatal("unrecognized TCP refusal")
 	}
 }
